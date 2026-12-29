@@ -1,25 +1,20 @@
-import ayat from "@/data/ayat.json";
-import hadithData from "@/data/hadith.json";
-import type { Ayah, Hadith } from "./types";
+import ayatData from "@/data/ayat.json";
+import topicData from "@/data/topics.json";
+import type { Ayah } from "./types";
 
-type HadithRow = { id: string; text: string; attribution: string; grade: string; explanation: string; url: string; themes: string[] };
-const hadith = hadithData as HadithRow[];
+export type Topic = { ayat: string[]; hadithCategories: number[]; hadithPhrase: string };
+export const topics = topicData as Record<string, Topic>;
+const ayat = ayatData as Record<string, { surah: string; text: string; plain: string; tafsir: string }>;
 
-const ayahById = new Map(ayat.map((a) => [a.id, a]));
-const hadithById = new Map(hadith.map((h) => [h.id, h]));
-
-// أي رقم مش في المكتبة بيرجع null، فمستحيل يتعرض نص مش عندنا.
-export function getAyah(id: string): Ayah | null {
-  const a = ayahById.get(id);
-  if (!a) return null;
-  return { type: "ayah", id, surah: a.surah, ayah: a.ayah, text: a.text, tafsir: a.tafsir, url: `https://quran.com/${id.slice(2).replace(":", "/")}` };
+/** آيات الأدراج المطلوبة، من غير تكرار ومن غير اللي ظهر قبل كده. */
+export function ayatFor(names: string[], seen: Set<string>): Ayah[] {
+  const out = new Map<string, Ayah>();
+  for (const topic of names)
+    for (const key of topics[topic]?.ayat ?? []) {
+      const id = `q:${key}`, a = ayat[key];
+      if (!a || seen.has(id) || out.has(id)) continue;
+      out.set(id, { type: "ayah", id, topic, surah: a.surah, ayah: Number(key.split(":")[1]), text: a.text, tafsir: a.tafsir, url: `https://quran.com/${key.replace(":", "/")}` });
+    }
+  return [...out.values()];
 }
-export function getHadith(id: string): Hadith | null {
-  const h = hadithById.get(id);
-  if (!h) return null;
-  const { themes: _t, ...rest } = h;
-  return { type: "hadith", ...rest };
-}
-export const catalogue = () =>
-  ["# الآيات", ...ayat.map((a) => `${a.id} | ${a.themes.join("، ")} | ${a.plain}`),
-   "# الأحاديث", ...(hadith.length ? hadith.map((h) => `${h.id} | ${h.themes.join("، ")} | ${h.text}`) : ["(لا يوجد أحاديث حاليًا: سيب hadithId فاضي)"])].join("\n");
+export const plainOf = (id: string) => ayat[id.slice(2)].plain;

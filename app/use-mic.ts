@@ -1,4 +1,5 @@
 "use client";
+import { joinSpeech } from "@/lib/speech";
 import { useEffect, useRef, useState } from "react";
 
 type Rec = { lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void; abort(): void;
@@ -15,7 +16,7 @@ export function useMic(onText: (spoken: string) => void, onError: (m: string) =>
     if (listening) return rec.current?.stop();
     const r = new (ctor())();
     r.lang = "ar-EG"; r.continuous = true; r.interimResults = true;
-    r.onresult = (e) => onText(Array.from(e.results, (x) => x[0].transcript).join(" "));
+    r.onresult = (e) => onText(joinSpeech(Array.from(e.results, (x) => x[0].transcript)));
     r.onerror = (e) => {
       if (e.error === "aborted") return;
       onError(e.error === "not-allowed" || e.error === "service-not-allowed" ? "المايك مقفول. اسمح بيه من إعدادات المتصفح، أو استخدم مايك الكيبورد."

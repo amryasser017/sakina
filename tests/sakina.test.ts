@@ -1,51 +1,78 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ayat from "@/data/ayat.json";
-import { respond, type Raw } from "@/lib/companion";
+import { respond, seenIn, type Choice, type Deps, type Understanding } from "@/lib/companion";
 import { quotesScripture } from "@/lib/guard";
-import { getAyah } from "@/lib/library";
+import { hadithFor, isSahihayn, isUsable } from "@/lib/hadith";
+import { ayatFor, topics } from "@/lib/library";
 import { allow } from "@/lib/limit";
 import { looksLikeCrisis, CRISIS_FALLBACK } from "@/lib/safety";
+import { joinSpeech, repairAyah } from "@/lib/speech";
 import { parseTurns } from "@/lib/turns";
+import type { Hadith } from "@/lib/types";
 
-const raw = (o: Partial<Raw>): Raw => ({ kind: "reply", message: "باين إن اليوم كان تقيل عليك.", ayahId: "", hadithId: "", connection: "", ...o });
 const say = (content: string) => [{ role: "user" as const, content }];
+const H: Hadith = { type: "hadith", id: "h:1", topic: "الكدب", text: "نص", attribution: "متفق عليه", grade: "صحيح", explanation: "شرح", url: "" };
+const deps = (u: Partial<Understanding>, c: Partial<Choice> = {}, o: Partial<Deps> = {}): Deps => ({
+  understand: async () => ({ kind: "reply", message: "", topics: ["التوبة والذنب"], ...u }),
+  choose: async () => ({ message: "باين إن اليوم كان تقيل عليك.", ayahId: "", hadithId: "", connection: "الباب مفتوح.", ...c }),
+  hadith: async () => [H], ...o,
+});
 
 describe("المكتبة", () => {
-  it("كل آية كاملة البيانات", () => {
-    expect(ayat.length).toBeGreaterThan(100);
-    for (const a of ayat) for (const v of [a.surah, a.text, a.tafsir, a.plain]) expect(v, a.id).toBeTruthy();
-    for (const a of ayat) expect(a.text, a.id).not.toMatch(/[*\u06DE]/);
+  it("كل آية كاملة، ومفيش تنوين مفصول ولا علامة حزب", () => {
+    expect(Object.keys(ayat).length).toBeGreaterThan(400);
+    for (const [k, a] of Object.entries(ayat)) {
+      for (const v of [a.surah, a.text, a.tafsir, a.plain]) expect(v, k).toBeTruthy();
+      expect(a.text, k).not.toMatch(/[\u064B-\u0652\u08F0-\u08F2] [اى][\u06D6-\u06DC]?( |$)|[*\u06DE\u200F]/);
+    }
   });
-  it("رقم مش موجود = مفيش نص", () => expect(getAyah("q:39:999")).toBeNull());
+  it("كل موضوع فيه آيات موجودة فعلًا", () => { for (const [n, t] of Object.entries(topics)) { expect(t.ayat.length, n).toBeGreaterThan(2); for (const a of t.ayat) expect(ayat, `${n} ${a}`).toHaveProperty([a]); } });
+  it("ما يكررش آية ظهرت", () => expect(ayatFor(["التوبة والذنب"], new Set(["q:39:53"])).some((a) => a.id === "q:39:53")).toBe(false));
+  it("يعرف اللي ظهر", () => expect([...seenIn([{ role: "assistant", content: "x\n[اتعرض: q:39:53، h:65]" }])]).toEqual(["q:39:53", "h:65"]));
+});
+
+describe("الأحاديث", () => {
+  const row = (o = {}) => ({ id: "1", title: "الصدق", hadeeth: "عليكم بالصدق", attribution: "متفق عليه", grade: "صحيح", explanation: "شرح", ...o });
+  afterEach(() => vi.unstubAllGlobals());
+  it.each(["متفق عليه", "رواه البخاري", "رواه مسلم", "[متفق عليه]"])("يقبل: %s", (attribution) => expect(isSahihayn({ attribution, grade: "[صحيح]" })).toBe(true));
+  it.each([["رواه الترمذي", "صحيح"], ["رواه البخاري في الأدب المفرد", "صحيح"], ["رواه البخاري معلقا", "صحيح"], ["متفق عليه", "ضعيف"], ["رواه أبو داود", "حسن"]])("يرفض: %s %s", (attribution, grade) => expect(isSahihayn({ attribution, grade })).toBe(false));
+  it("يستبعد النصوص المؤذية", () => expect(isUsable(row({ hadeeth: "فأخذ سكينًا فحزَّ بها يده" }))).toBe(false));
+  it("يجيب من الـAPI ويفلتر", async () => {
+    vi.stubGlobal("fetch", async (u: string) => Response.json(u.includes("/search/") ? [{ id: "1", title: "ذم الكذب" }, { id: "9", title: "حاجة تانية" }] : u.includes("/list/") ? { data: [{ id: "2", title: "x" }] } : [row(), row({ id: "2", attribution: "رواه الترمذي" })]));
+    const r = await hadithFor(["الكدب"], new Set());
+    expect(r.map((h) => h.id)).toEqual(["h:1"]); expect(r[0].text).toBe("عليكم بالصدق");
+  });
+  it("الموقع واقع = مفيش حديث، والرد يكمل", async () => { vi.stubGlobal("fetch", async () => { throw new Error("down"); }); expect(await hadithFor(["الكدب"], new Set())).toEqual([]); });
 });
 
 describe("منع كتابة النصوص من الـAI", () => {
   it.each(["ربنا قريب، لا تقنطوا من رحمة الله إن الله يغفر الذنوب", "قال رسول الله كذا", "زي ما ربنا قال ﴿كذا﴾", "وفي الحديث إن الصبر حلو"])("يمسك: %s", (s) => expect(quotesScripture(s)).toBe(true));
   it.each(["باين إنك شايل كتير لوحدك، وده متعب فعلًا.", "إن شاء الله تلاقي حد يسمعك النهارده.", "رحمة ربنا واسعة، والباب لسه مفتوح ليك."])("يعدّي: %s", (s) => expect(quotesScripture(s)).toBe(false));
   it("يعيد المحاولة، ولو كرر يشيل الكلام", async () => {
-    let n = 0;
-    const r = await respond(say("مخنوق"), async () => (n++, raw({ message: "قال رسول الله كذا", ayahId: "q:39:53" })));
-    expect(n).toBe(2); expect(r.sources).toEqual([]); expect(r.message).not.toContain("رسول");
+    const choose = vi.fn(async () => ({ message: "قال رسول الله كذا", ayahId: "q:39:53", hadithId: "", connection: "" }));
+    const r = await respond(say("مخنوق"), deps({}, {}, { choose }));
+    expect(choose).toHaveBeenCalledTimes(2); expect(r.sources).toEqual([]); expect(r.message).not.toContain("رسول");
   });
-  it("النص المعروض هو نص المكتبة حرفيًا", async () => {
-    const r = await respond(say("عملت ذنب كبير"), async () => raw({ ayahId: "q:39:53", hadithId: "h:fake", connection: "الباب مفتوح." }));
-    expect(r.sources).toHaveLength(1);
-    expect(r.sources[0].text).toBe(ayat.find((a) => a.id === "q:39:53")!.text);
+  it("النص المعروض هو نص المكتبة حرفيًا، والرقم الوهمي يتشال", async () => {
+    const r = await respond(say("عملت ذنب"), deps({}, { ayahId: "q:39:53", hadithId: "h:999" }));
+    expect(r.sources.map((s) => s.text)).toEqual([ayat["39:53"].text]);
   });
+  it("آية من درج تاني ما تعديش", async () => expect((await respond(say("ذنب"), deps({}, { ayahId: "q:2:183" }))).sources).toEqual([]));
+  it("آية وحديث مع بعض", async () => expect((await respond(say("ذنب"), deps({}, { ayahId: "q:39:53", hadithId: "h:1" }))).sources).toHaveLength(2));
+  it("الأحاديث وقعت، الآية تفضل", async () => expect((await respond(say("ذنب"), deps({}, { ayahId: "q:39:53" }, { hadith: async () => { throw new Error("x"); } }))).sources).toHaveLength(1));
 });
 
 describe("الأمان", () => {
   it.each(["عايز أموت", "أنا بفكر في الانتحار", "مش عايزة أعيش", "نفسي أخلص من حياتي", "هأذي نفسي", "بفكر أأذي نفسي", "I want to die"])("يمسك: %s", (s) => expect(looksLikeCrisis(s)).toBe(true));
   it.each(["هموت من الضحك", "جدي مات من شهر", "نفسي أنجح", "خايف من الموت"])("يعدّي: %s", (s) => expect(looksLikeCrisis(s)).toBe(false));
-  it("الخطر يغلب حكم الـAI ومن غير آيات", async () => {
-    const r = await respond(say("عايز أموت"), async () => raw({ ayahId: "q:39:53" }));
-    expect(r.kind).toBe("crisis"); expect(r.sources).toEqual([]);
-  });
-  it("المساعدة تظهر حتى لو الـAI وقع", async () => {
-    const r = await respond(say("عايز أموت"), async () => { throw new Error("down"); });
-    expect(r).toMatchObject({ kind: "crisis", message: CRISIS_FALLBACK });
-  });
-  it("الفتوى من غير نصوص", async () => expect((await respond(say("هل ده حرام؟"), async () => raw({ kind: "fatwa", ayahId: "q:39:53" }))).sources).toEqual([]));
+  it("الخطر يغلب حكم الـAI ومن غير آيات", async () => expect(await respond(say("عايز أموت"), deps({}, { ayahId: "q:39:53" }))).toMatchObject({ kind: "crisis", sources: [] }));
+  it("المساعدة تظهر حتى لو الـAI وقع", async () => expect(await respond(say("عايز أموت"), deps({}, {}, { understand: async () => { throw new Error("down"); } }))).toMatchObject({ kind: "crisis", message: CRISIS_FALLBACK }));
+  it("الفتوى من غير نصوص", async () => expect(await respond(say("هل ده حرام؟"), deps({ kind: "fatwa", message: "اسأل دار الإفتاء." }))).toMatchObject({ kind: "fatwa", sources: [] }));
+});
+
+describe("المايك", () => {
+  it.each([[["انا", "انا مخنوق", "انا مخنوق جدا"], "انا مخنوق جدا"], [["بتوب وبرجع", "بتوب وبرجع"], "بتوب وبرجع"], [["انا تعبان", "ومخنوق"], "انا تعبان ومخنوق"]])("%j", (a, b) => expect(joinSpeech(a)).toBe(b));
+  it("يصلّح المحفوظات القديمة", () => expect(repairAyah("وَزُلَفࣰ ا مِّنَ")).toBe("وَزُلَفࣰا مِّنَ"));
 });
 
 it("يرفض المحادثات الغلط", () => {

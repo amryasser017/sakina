@@ -10,9 +10,14 @@ const get = async (u) => {
 };
 const toMap = (j) => new Map(j.quran.map((v) => [`${v.chapter}:${v.verse}`, v.text.trim()]));
 
-// هيكل الحروف فقط: يشيل التشكيل والألف والهمزات عشان الرسم العثماني يتقارن بالإملائي.
-export const skeleton = (s) =>
-  s.normalize("NFC").replace(/[ىي]/g, "ي").replace(/[ؤئءأإآٱاٰو]/g, "").replace(/ة/g, "ه").replace(/[^\u0621-\u064A]/g, "").replace(/[ـي]/g, "").replace(/(.)\1+/g, "$1");
+// المصدر بيفصل التنوين عن الألف اللي بعده ("زُلَفࣰ ا")، وبيحط علامة ربع الحزب كجزء من النص.
+const clean = (t) =>
+  t.replace(/[*\u06DE\u200E\u200F]/g, "").replace(/([\u08F0-\u08F2]\u0651?) (?=[اى][\u06D6-\u06DC]?(?: |$))/g, "$1").replace(/ +/g, " ").trim();
+// حروف كل كلمة لوحدها، من غير تشكيل ولا همزات.
+const words = (t) =>
+  t.replace(/[\u06DE\u06E9*]/g, "").split(/\s+/).map((w) => w.normalize("NFC").replace(/[ؤئءأإآٱٰـ]/g, "").replace(/[^\u0621-\u064A]/g, "")).filter(Boolean);
+const stripMarks = (t) => t.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u06DE*]/g, "").replace(/ +/g, " ").trim();
+const BASMALA = "بسم الله الرحمن الرحيم ";
 
 const [uth, simple, tafsir, risan] = await Promise.all([
   get(BASE + "ara-quranuthmanihaf.json").then(toMap),
@@ -26,23 +31,20 @@ const third = new Map(risan.flatMap((c) => c.verses.map((v) => [`${c.id}:${v.id}
 for (const [n, m] of Object.entries({ uth, simple, tafsir, third }))
   if (m.size !== 6236) throw new Error(`${n}: ${m.size} آية بدل 6236`);
 
-const themes = JSON.parse(await readFile("data/ayah-themes.json", "utf8"));
-const byKey = new Map();
-for (const [t, keys] of Object.entries(themes))
-  for (const k of keys) byKey.set(k, [...(byKey.get(k) ?? []), t]);
+// فحص المصحف كله كلمة بكلمة ضد نسخة مستقلة، مش الآيات المختارة بس.
+const text = new Map([...uth].map(([k, t]) => [k, clean(t)]));
+const bad = [...text].filter(([k, t]) => words(t).join(" ") !== words(third.get(k)).join(" ")).map(([k]) => k);
 
-const bad = [], out = [];
-const cmp = (a, b) => a[0] - b[0] || a[1] - b[1];
-for (const k of [...byKey.keys()].sort((a, b) => cmp(a.split(":").map(Number), b.split(":").map(Number)))) {
-  const [s, a] = k.split(":").map(Number);
-  // البسملة ملزوقة بأول آية في بعض النسخ
-  const sk = [uth, simple, third].map((m) => skeleton(m.get(k) ?? ""));
-  if (!sk[0] || sk[0] !== sk[1] || sk[0] !== sk[2]) bad.push([k, ...sk]);
-  out.push({ id: `q:${k}`, surah: names.get(s), ayah: a, text: uth.get(k).replace(/[*\u06DE]/g, "").trim(), // علامة ربع الحزب مش من نص الآية
-    plain: simple.get(k).replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g, ""), tafsir: tafsir.get(k), themes: byKey.get(k) });
+const topics = JSON.parse(await readFile("data/topics.json", "utf8"));
+const keys = [...new Set(Object.values(topics).flatMap((t) => t.ayat))];
+const wrong = keys.filter((k) => !text.has(k) || bad.includes(k));
+if (wrong.length) {
+  for (const k of wrong) console.error(k, text.get(k), "||", third.get(k));
+  throw new Error("آيات مختلفة بين المصادر");
 }
-if (bad.length) { console.error("اختلاف:", bad); process.exit(1); }
+const plain = (k) => { const p = stripMarks(simple.get(k)); return k !== "1:1" && p.startsWith(BASMALA) ? p.slice(BASMALA.length) : p; };
+const out = Object.fromEntries(keys.map((k) => [k, { surah: names.get(+k.split(":")[0]), text: text.get(k), plain: plain(k), tafsir: tafsir.get(k) }]));
 await writeFile("data/ayat.json", JSON.stringify(out, null, 1) + "\n");
 // القرآن كامل من غير تشكيل: لكشف أي آية يكتبها الـAI في كلامه الحر
-await writeFile("data/quran-plain.json", JSON.stringify([...simple.values()].map((t) => t.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g, ""))) + "\n");
-console.log(`تمام: ${out.length} آية متطابقة في 3 مصادر`);
+await writeFile("data/quran-plain.json", JSON.stringify([...simple.keys()].map(plain)) + "\n");
+console.log(`${keys.length} آية في ${Object.keys(topics).length} موضوع. مطابقة كلمة بكلمة: ${6236 - bad.length} من 6236`, bad.slice(0, 20).join(" "));

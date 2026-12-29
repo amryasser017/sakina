@@ -7,7 +7,7 @@ import { allow, ipOf } from "@/lib/limit";
 import { looksLikeCrisis, CRISIS_FALLBACK } from "@/lib/safety";
 import { parseTurns } from "@/lib/turns";
 
-export const maxDuration = 120;
+export const maxDuration = 180;
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(req: Request) {
