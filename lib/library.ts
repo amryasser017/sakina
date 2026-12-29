@@ -2,7 +2,7 @@ import ayatData from "@/data/ayat.json";
 import topicData from "@/data/topics.json";
 import type { Ayah } from "./types";
 
-export type Topic = { ayat: string[]; hadithCategories: number[]; hadithPhrase: string };
+export type Topic = { ayat: string[]; hadithCategories: number[]; hadithPhrases: string[] };
 export const topics = topicData as Record<string, Topic>;
 const ayat = ayatData as Record<string, { surah: string; text: string; plain: string; tafsir: string }>;
 

@@ -10,5 +10,5 @@ export async function GET(req: Request) {
   const topic = new URL(req.url).searchParams.get("topic") ?? "الكدب";
   if (!(topic in topics)) return NextResponse.json({ error: "موضوع مش موجود", topics: Object.keys(topics) }, { status: 404 });
   const found = await hadithFor([topic], new Set());
-  return NextResponse.json({ topic, count: found.length, hadith: found.map((h) => ({ id: h.id, attribution: h.attribution, start: h.text.slice(0, 90) })) });
+  return NextResponse.json({ topic, count: found.length, hadith: found.map((h) => ({ id: h.id, attribution: h.attribution, start: h.text.slice(0, 170) })) });
 }

@@ -6,6 +6,7 @@ const API = "https://hadeethenc.com/api/v1";
 const WEEK = 60 * 60 * 24 * 7;
 type Row = { id: string; title: string; hadeeth: string; attribution: string; grade: string; explanation: string };
 type Listed = { id: string; title: string };
+type Found = Listed & { hadith_text?: string };
 
 async function get<T>(path: string): Promise<T | null> {
   try {
@@ -33,19 +34,23 @@ const stable = (id: string) => (Number(id) * 7919) % 1009; // ترتيب ثاب�
 async function forTopic(name: string): Promise<Hadith[]> {
   const t = topics[name];
   if (!t) return [];
-  const [found, ...lists] = await Promise.all([
-    t.hadithPhrase ? get<Listed[]>(`/hadeeths/search/?phrase=${encodeURIComponent(t.hadithPhrase)}&language=ar`) : null,
-    ...t.hadithCategories.map((c) => get<{ data: Listed[] }>(`/hadeeths/list/?language=ar&category_id=${c}&page=1&per_page=100`)),
+  const [found, lists] = await Promise.all([
+    Promise.all(t.hadithPhrases.map((p) => get<Found[]>(`/hadeeths/search/?phrase=${encodeURIComponent(p)}&language=ar`))),
+    Promise.all(t.hadithCategories.map((c) => get<{ data: Listed[] }>(`/hadeeths/list/?language=ar&category_id=${c}&page=1&per_page=100`))),
   ]);
-  const phrase = normalize(t.hadithPhrase);
-  // البحث بيرجّع أي حديث فيه الكلمة حتى في الشرح، فناخد اللي عنوانه فيه الكلمة بس
-  const searched = (Array.isArray(found) ? found : []).filter((h) => normalize(h.title).includes(phrase)).slice(0, 12);
+  // البحث بيرجّع أي حديث الكلمة في شرحه، فناخد اللي الكلمة في نصه أو عنوانه، والعنوان الأول
+  const searched = found.flatMap((list, i) => {
+    const phrase = normalize(t.hadithPhrases[i]);
+    const inTitle = (h: Found) => normalize(h.title).includes(phrase);
+    const hits = (Array.isArray(list) ? list : []).filter((h) => inTitle(h) || normalize(h.hadith_text ?? "").includes(phrase));
+    return [...hits.filter(inTitle), ...hits.filter((h) => !inTitle(h))].slice(0, 16);
+  });
   const listed = lists.flatMap((l) => (Array.isArray(l?.data) ? l.data : [])).sort((a, b) => stable(a.id) - stable(b.id));
-  const ids = [...new Set([...searched, ...listed].map((h) => h.id))].slice(0, 36);
+  const ids = [...new Set([...searched, ...listed].map((h) => h.id))].slice(0, 45);
   if (!ids.length) return [];
   const rows = await get<Row[]>(`/hadeeths/multiple/?ids=${ids.join(",")}&language=ar`);
   const byId = new Map((Array.isArray(rows) ? rows : []).filter(isUsable).map((r) => [String(r.id), r]));
-  return ids.flatMap((i) => byId.get(String(i)) ?? []).slice(0, 12).map((r) => ({
+  return ids.flatMap((i) => byId.get(String(i)) ?? []).slice(0, 15).map((r) => ({
     type: "hadith", id: `h:${r.id}`, topic: name, text: r.hadeeth.trim(), attribution: r.attribution, grade: r.grade, explanation: r.explanation, url: `https://hadeethenc.com/ar/browse/hadith/${r.id}`,
   }));
 }

@@ -21,8 +21,8 @@ npm run dev
 `npm test` للاختبارات.
 
 ## المحتوى
-- `data/ayah-themes.json`: الآيات وموضوعاتها. **ده الملف اللي يتراجع مع أهل العلم.** بعد تعديله: `npm run data:quran`.
+- `data/topics.json`: المواضيع، وآيات كل موضوع، وكلمات البحث في الأحاديث. **ده الملف اللي يتراجع مع أهل العلم.** بعد تعديله: `npm run data:quran`.
 - `data/ayat.json`: بيتولّد لوحده، ما تعدلوش بإيدك. النص من مجمع الملك فهد والشرح من التفسير الميسّر، عن طريق [quran-api](https://github.com/fawazahmed0/quran-api)، وحروفه متقارنة مع [quran-json](https://github.com/risan/quran-json) (CC BY 4.0).
-- `data/hadith.json`: فاضي لحد ما أحاديث HadeethEnc.com تتضاف.
+- الأحاديث بتيجي وقت التشغيل من API موقع HadeethEnc.com، البخاري ومسلم بس، وبتتخزن أسبوع. للفحص: `/api/hadith-check?topic=الكدب`.
 
 تفاصيل القرارات في `docs/superpowers/specs`.

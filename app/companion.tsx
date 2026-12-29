@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Reply, Source, Turn } from "@/lib/types";
-import { Mark, Mic, Send, Stop } from "./icons";
+import { repairAyah } from "@/lib/speech";
+import { Mic, Send, Stop } from "./icons";
 import { useMic } from "./use-mic";
+import Verse from "./verse";
 
 type Item = { role: "user"; text: string } | { role: "assistant"; reply: Reply };
 const STORE = "sakina.saved.v1";
@@ -10,22 +12,6 @@ const STARTERS = ["خايف من اللي جاي", "حاسس إني بعيد ع�
 
 const toTurns = (items: Item[]): Turn[] => items.map((i) => i.role === "user" ? { role: "user", content: i.text }
   : { role: "assistant", content: i.reply.message + (i.reply.sources.length ? `\n[اتعرض: ${i.reply.sources.map((s) => s.id).join("، ")}]` : "") });
-
-function SourceText({ s, saved, onSave }: { s: Source; saved: boolean; onSave: () => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="source">
-      {s.type === "ayah" ? <p className="ayah" lang="ar">{s.text}</p> : <p className="hadith" lang="ar">{s.text}</p>}
-      <p className="ref">{s.type === "ayah" ? `سورة ${s.surah}، الآية ${s.ayah}` : `${s.attribution} (${s.grade})`}</p>
-      <div className="actions">
-        <button aria-pressed={saved} onClick={onSave}><Mark on={saved} />{saved ? "محفوظة" : "احفظ"}</button>
-        <button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "اقفل الشرح" : "الشرح"}</button>
-        <a href={s.url} target="_blank" rel="noreferrer">المصدر</a>
-      </div>
-      {open && <div className="tafsir"><p>{s.type === "ayah" ? s.tafsir : s.explanation}</p><small>{s.type === "ayah" ? "من التفسير الميسّر، مجمع الملك فهد" : "من موسوعة الأحاديث النبوية HadeethEnc.com"}</small></div>}
-    </div>
-  );
-}
 
 function Help() {
   return (
@@ -50,7 +36,7 @@ export default function Companion() {
   const box = useRef<HTMLTextAreaElement>(null);
   const mic = useMic((t) => setDraft(`${before.current}${t}`.slice(0, 2000)), setError);
 
-  useEffect(() => { try { const s = JSON.parse(localStorage.getItem(STORE) ?? "[]"); if (Array.isArray(s)) setSaved(s); } catch {} }, []);
+  useEffect(() => { try { const s = JSON.parse(localStorage.getItem(STORE) ?? "[]"); if (Array.isArray(s)) setSaved(s.map((x: Source) => (x.type === "ayah" ? { ...x, text: repairAyah(x.text) } : x))); } catch {} }, []);
   useEffect(() => { if (items.length) last.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [items]);
   useEffect(() => { const b = box.current; if (b) { b.style.height = "auto"; b.style.height = `${Math.min(b.scrollHeight, 168)}px`; } }, [draft, tab]);
 
@@ -79,10 +65,14 @@ export default function Companion() {
   }
 
   const crisis = items.some((i) => i.role === "assistant" && i.reply.kind === "crisis");
-  const row = (s: Source) => <SourceText key={s.id} s={s} saved={saved.some((x) => x.id === s.id)} onSave={() => toggleSave(s)} />;
+  const verse = (s: Source, reveal = false) => <Verse key={s.id} s={s} reveal={reveal} saved={saved.some((x) => x.id === s.id)} onSave={() => toggleSave(s)} />;
+  // السما بتنوّر درجة مع كل رد، من الليل للفجر
+  const dawn = Math.min(1, items.filter((i) => i.role === "assistant").length / 5);
+  const groups = [...new Set(saved.map((s) => s.topic || "محفوظات قديمة"))];
 
   return (
-    <div className={`app ${tab === "talk" && !items.length ? "dawn" : ""}`}>
+    <div className={`app ${items.length ? "talking" : ""} ${!crisis && dawn >= 0.6 ? "bright" : ""}`} style={{ "--dawn": crisis ? 0 : dawn } as React.CSSProperties}>
+      <div className={`heavens ${crisis ? "still" : ""}`} aria-hidden="true"><i className="stars" /><i className="stars far" /><i className="light" /></div>
       <header>
         <strong>سكينة</strong>
         <nav aria-label="الأقسام">
@@ -93,8 +83,9 @@ export default function Companion() {
 
       {tab === "saved" ? (
         <main className="saved">
-          {saved.length ? saved.map((s) => <div className="sky" key={s.id}>{row(s)}</div>)
-            : <div className="empty"><h1>لسه ما حفظتش حاجة</h1><p>لما آية تلمسك، دوس «احفظ» وهتلاقيها هنا. المحفوظات بتفضل على الجهاز ده بس.</p></div>}
+          {saved.length ? groups.map((g) => (
+            <section key={g}><h2>{g}</h2><div className="cards">{saved.filter((s) => (s.topic || "محفوظات قديمة") === g).map((s) => verse(s))}</div></section>))
+            : <div className="empty"><h1>لسه ما حفظتش حاجة</h1><p>لما آية أو حديث يلمسك، دوس «احفظ» وهتلاقيه هنا. المحفوظات بتفضل على الجهاز ده بس.</p></div>}
         </main>
       ) : (<>
         <main className="talk" aria-live="polite">
@@ -109,18 +100,19 @@ export default function Companion() {
             <div key={n} className={`turn ${i.role}`} ref={n === items.length - 1 ? last : undefined}>
               {i.role === "user" ? <p>{i.text}</p> : <>
                 <p>{i.reply.message}</p>
-                {i.reply.sources.length > 0 && <div className="sky">{i.reply.sources.map(row)}</div>}
+                {i.reply.sources.length > 0 && <div className="verses">{i.reply.sources.map((s) => verse(s, n === items.length - 1))}</div>}
                 {i.reply.connection && <p>{i.reply.connection}</p>}
                 {i.reply.kind === "fatwa" && <a className="fatwa" href="https://www.dar-alifta.org" target="_blank" rel="noreferrer">اسأل دار الإفتاء المصرية (أو كلّم 107)</a>}
               </>}
             </div>
           ))}
-          {busy && <p className="waiting" role="status">بفكر في كلامك</p>}
+          {busy && <div className="waiting" role="status"><i aria-hidden="true" /><span>بفكر في كلامك</span></div>}
           {crisis && !busy && <Help />}
         </main>
         <footer>
           {error && <p className="error" role="alert">{error}</p>}
           <form onSubmit={(e) => { e.preventDefault(); send(); }}>
+            {mic.listening && <span className="wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>}
             <textarea ref={box} rows={1} value={draft} maxLength={2000} aria-label="رسالتك" placeholder={mic.listening ? "سامعك، اتكلم" : "اكتب اللي جواك"} onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(); } }} />
             {mic.supported && <button type="button" className={mic.listening ? "mic on" : "mic"} aria-label={mic.listening ? "وقّف المايك" : "اتكلم بالمايك"} onClick={() => { before.current = draft ? `${draft.trimEnd()} ` : ""; setError(""); mic.toggle(); }}>{mic.listening ? <Stop /> : <Mic />}</button>}

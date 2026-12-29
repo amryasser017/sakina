@@ -1,76 +1,121 @@
+/* الفكرة: سما الليل اللي بتنوّر بهدوء كل ما الواحد يحكي. النور بيفضل تحت، والكلام دايمًا على لون غامق مقروء. */
 :root {
-  --mist: #E8EEF5; --paper: #F8FAFC; --ink: #16263F; --soft: #4A5D78; --night: #1D3357; --line: #C6D2E0; --sun: #F3B27A; --alarm: #9B2C2C;
+  --deep: #0F1D36; --night: #13223D; --blue: #1F3A63; --paper: #F8FAFC; --ink: #16263F; --moon: #EAF0F8; --haze: #B9C7DB; --sun: #F3B27A; --glow: #FBD9B8; --alarm: #9B2C2C;
   --gap: clamp(1.25rem, 5vw, 2rem);
+  --ease: cubic-bezier(.22, 1, .36, 1);
 }
 * { box-sizing: border-box; margin: 0; }
-html { background: var(--mist); -webkit-text-size-adjust: 100%; }
-body { font: 400 1.0625rem/1.85 "Readex Pro Variable", system-ui, sans-serif; color: var(--ink); }
+html { background: var(--night); -webkit-text-size-adjust: 100%; }
+body { font: 400 1.0625rem/1.85 "Readex Pro Variable", system-ui, sans-serif; color: var(--moon); }
 button, textarea, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; }
+button:active { transform: scale(.96); }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 
-.app { min-height: 100dvh; display: flex; flex-direction: column; max-width: 42rem; margin-inline: auto; background: var(--mist); }
-/* لحظة الفجر: السما بتنوّر من عند مكان الكتابة. بتظهر قبل أول رسالة بس. */
-.dawn { max-width: none; background: linear-gradient(#1D3357 0%, #41608A 38%, #A9B8CC 66%, #F4C9A0 86%, #F8E3CC 100%); }
-.dawn > * { width: 100%; max-width: 42rem; margin-inline: auto; }
-.dawn header, .dawn .welcome { color: #fff; }
+.app { position: relative; isolation: isolate; min-height: 100dvh; display: flex; flex-direction: column; max-width: 42rem; margin-inline: auto; }
 
-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem var(--gap) .5rem; }
+.heavens { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(var(--deep), var(--night) 45%, var(--blue)); }
+.heavens i { position: absolute; inset: 0; transition: opacity 2.5s ease, transform 2.5s var(--ease); }
+.light { opacity: calc(.45 + var(--dawn, 0) * .55); transform: translateY(calc((1 - var(--dawn, 0)) * 26%)); background: linear-gradient(transparent 55%, #4A6690 78%, #C99B83 91%, var(--sun)); }
+.stars { opacity: calc(.95 - var(--dawn, 0) * .75); background-size: 19rem 23rem; animation: drift 90s linear infinite;
+  background-image: radial-gradient(1.6px 1.6px at 12% 18%, #fff, transparent), radial-gradient(1.2px 1.2px at 68% 9%, #dfe9f7, transparent), radial-gradient(1.8px 1.8px at 84% 47%, #fff, transparent), radial-gradient(1.2px 1.2px at 38% 62%, #dfe9f7, transparent), radial-gradient(1.4px 1.4px at 55% 88%, #fff, transparent); }
+/* النجوم فوق وتحت بس: ورا الكلام ممكن تتقري كنقطة حرف */
+.stars { mask-image: linear-gradient(#000 0 9%, transparent 17% 70%, #000 80%); }
+.talking .stars { opacity: .5; mask-image: linear-gradient(transparent 78%, #000 92%); }
+.far { background-size: 13rem 17rem; animation: drift 160s linear infinite reverse, twinkle 7s ease-in-out infinite; }
+.still i { animation: none; }
+@keyframes drift { to { background-position: 19rem 23rem; } }
+@keyframes twinkle { 50% { opacity: .25; } }
+
+header { position: sticky; top: 0; z-index: 2; background: linear-gradient(var(--deep) 84%, transparent); display: flex; align-items: center; justify-content: space-between; padding: 1rem var(--gap) .5rem; }
 header strong { font-size: 1.25rem; font-weight: 600; }
 nav { display: flex; gap: .25rem; }
-nav button { padding: .5rem .75rem; min-height: 44px; font-size: .9375rem; opacity: .8; border-radius: .6rem; }
-nav [aria-current] { opacity: 1; font-weight: 600; text-decoration: underline; text-decoration-color: var(--sun); text-decoration-thickness: 3px; text-underline-offset: .5rem; }
+nav button { position: relative; padding: .5rem .75rem; min-height: 44px; font-size: .9375rem; color: var(--haze); transition: color .25s; }
+nav button::after { content: ""; position: absolute; inset: auto .75rem .35rem; height: 3px; border-radius: 3px; background: var(--sun); transform: scaleX(0); transition: transform .35s var(--ease); }
+nav [aria-current] { color: #fff; font-weight: 600; }
+nav [aria-current]::after { transform: none; }
 
-main { flex: 1; padding: 1rem var(--gap) 2rem; }
+main { flex: 1; padding: 1rem var(--gap) 2.5rem; }
 .welcome { padding-top: 9vh; }
-.welcome h1 { font-size: clamp(1.9rem, 8vw, 2.75rem); font-weight: 500; line-height: 1.4; text-wrap: balance; }
-.welcome p { margin-top: .75rem; max-width: 26rem; }
+.welcome h1 { font-size: clamp(2rem, 8.6vw, 3rem); font-weight: 500; line-height: 1.4; text-wrap: balance; }
+.welcome p { margin-top: .75rem; max-width: 26rem; color: #D5DFEE; }
 .welcome ul { list-style: none; padding: 0; margin-top: 2rem; display: flex; flex-wrap: wrap; gap: .6rem; }
-.welcome li button { padding: .45rem 1rem; min-height: 44px; border-radius: 1.4rem; background: #16263Fcc; color: #fff; font-size: .9375rem; }
+.welcome li button { padding: .5rem 1.05rem; min-height: 44px; border-radius: 1.4rem; background: #ffffff1c; border: 1px solid #ffffff2e; font-size: .9375rem; transition: background .2s, transform .2s; }
+.welcome li button:hover { background: #ffffff30; }
 
-.turn { scroll-margin-top: 1rem; margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+.turn { scroll-margin-top: 4.75rem; margin-bottom: 1.75rem; overflow-wrap: anywhere; }
 .turn > p { white-space: pre-line; max-width: 34rem; }
-.turn.user > p { width: fit-content; max-width: 85%; padding: .6rem 1rem; background: #D3DEEB; border-radius: 1.1rem 1.1rem 1.1rem .3rem; margin-inline-start: 0; }
+.turn.user > p { width: fit-content; max-width: 85%; padding: .6rem 1.05rem; background: var(--moon); color: var(--ink); border-radius: 1.2rem 1.2rem 1.2rem .3rem; animation: rise .45s var(--ease) both; transform-origin: bottom right; }
+.turn.assistant > p { animation: settle .7s ease both; }
 .fatwa { display: inline-block; margin-top: .75rem; font-weight: 500; text-underline-offset: .35rem; }
+@keyframes rise { from { opacity: 0; transform: translateY(1.5rem) scale(.96); } }
+@keyframes settle { from { opacity: 0; } }
 
-/* الآية بتخرج عن عمود الكلام: هي أهم حاجة في الشاشة */
-.sky { margin: 1.25rem calc(var(--gap) * -1); padding: 2rem var(--gap) 1.25rem; color: #fff; background: linear-gradient(#1D3357 55%, #36547F); border-bottom: 4px solid var(--sun); }
-.source + .source { margin-top: 2rem; padding-top: 2rem; border-top: 1px solid #ffffff40; }
-.ayah { font-family: "Amiri Quran", serif; font-size: clamp(1.55rem, 6.4vw, 2rem); line-height: 2.35; text-align: center; text-wrap: pretty; }
-.hadith { font-size: 1.2rem; line-height: 2.1; }
-.ref { text-align: center; margin-top: .75rem; color: #FBD9B8; font-size: .9375rem; }
-.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .75rem; }
+/* الآية: أهم لحظة في التطبيق. النور يطلع من تحت، والكلمات تظهر عليه واحدة واحدة. */
+.verses { margin: 1.5rem calc(var(--gap) * -1); display: grid; gap: 1rem; }
+.verse { position: relative; isolation: isolate; overflow: hidden; padding: 2.25rem var(--gap) 1.25rem; background: linear-gradient(#0B1730, #1A3157); border-block: 1px solid #ffffff1f; }
+.verse::before { content: ""; position: absolute; z-index: -1; inset: 25% -20% -45%; background: radial-gradient(closest-side, #F3B27A70, #F3B27A1c 60%, transparent); }
+.verse.hadith::before { background: radial-gradient(closest-side, #8FB4E66b, #8FB4E61c 60%, transparent); }
+.reveal::before { animation: sunrise 3.2s var(--ease) both; }
+@keyframes sunrise { from { opacity: 0; transform: translateY(55%) scale(.7); } }
+.word { display: inline-block; animation: appear .9s ease both; }
+@keyframes appear { from { opacity: 0; filter: blur(6px); } }
+.text { text-align: center; text-wrap: pretty; color: #fff; }
+.ayah .text { font-family: "Amiri Quran", serif; font-size: clamp(1.55rem, 6.4vw, 2.05rem); line-height: 2.35; }
+.hadith .text { font-family: "Amiri", serif; font-size: clamp(1.3rem, 5.3vw, 1.55rem); line-height: 2.05; }
+.ref { text-align: center; margin-top: .75rem; color: var(--glow); font-size: .9375rem; }
+.hadith .ref { color: #CFE0F7; }
+.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .5rem; }
 .actions > * { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .6rem; font-size: .9375rem; color: #fff; text-decoration: none; }
-.tafsir { margin-top: .75rem; padding-top: 1rem; border-top: 1px solid #ffffff40; font-size: 1rem; }
-.tafsir small { display: block; margin-top: .5rem; color: #D3DEEB; font-size: .8125rem; }
+.actions [aria-pressed="true"] { color: var(--glow); }
+.actions [aria-pressed="true"] svg { animation: pop .5s var(--ease); }
+@keyframes pop { 35% { transform: scale(1.45) translateY(-3px); } }
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease); }
+.fold[data-open="true"] { grid-template-rows: 1fr; }
+.fold > div { overflow: hidden; }
+.tafsir { margin-top: .75rem; padding-top: 1rem; border-top: 1px solid #ffffff33; font-size: 1rem; white-space: pre-line; }
+.fold small { display: block; margin-top: .5rem; color: var(--haze); font-size: .8125rem; }
 
-.saved .sky { margin-block: 0 .75rem; }
+.saved section { margin-top: 1.25rem; }
+.saved h2 { font-size: 1.05rem; font-weight: 500; color: var(--glow); margin-bottom: .6rem; }
+.cards { display: grid; gap: .75rem; }
+.cards .verse { border: 1px solid #ffffff1f; border-radius: 1.25rem; padding: 1.5rem 1.1rem .75rem; }
+.cards .ayah .text, .cards .verse.ayah .text { font-size: 1.45rem; }
 .empty { padding-top: 12vh; max-width: 26rem; }
-.empty h1 { font-size: 1.6rem; font-weight: 500; }
-.empty p { margin-top: .5rem; color: var(--soft); }
+.empty h1 { font-size: 1.7rem; font-weight: 500; }
+.empty p { margin-top: .5rem; color: #D5DFEE; }
 
-.waiting { color: var(--soft); animation: breathe 2.4s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: .45; } }
+/* نَفَس بطيء: 4 ثواني شهيق و4 زفير */
+.waiting { display: flex; align-items: center; gap: 1rem; color: #D5DFEE; padding-block: .75rem; }
+.waiting i { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: radial-gradient(circle, var(--glow), var(--sun) 40%, transparent 72%); animation: breathe 8s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(.65); opacity: .6; } 50% { transform: scale(1.35); opacity: 1; } }
 
-.help { background: var(--paper); border-inline-start: 5px solid var(--alarm); border-radius: .5rem; padding: 1.1rem 1.25rem; }
+.help { background: var(--paper); color: var(--ink); border-inline-start: 5px solid var(--alarm); border-radius: .5rem; padding: 1.1rem 1.25rem; }
 .help h2 { font-size: 1.15rem; font-weight: 600; }
-.help a { display: flex; align-items: baseline; gap: .9rem; padding: .6rem 0; min-height: 48px; text-decoration: none; border-bottom: 1px solid var(--line); }
+.help a { display: flex; align-items: baseline; gap: .9rem; padding: .6rem 0; min-height: 48px; text-decoration: none; border-bottom: 1px solid #C6D2E0; }
 .help b { font-size: 1.5rem; font-weight: 600; color: var(--alarm); }
 .help p { margin-top: .75rem; font-size: .9375rem; }
 
-footer { position: sticky; bottom: 0; padding: .5rem var(--gap) max(.6rem, env(safe-area-inset-bottom)); background: var(--mist); }
-.dawn footer { background: none; }
+footer { position: sticky; bottom: 0; isolation: isolate; padding: 1.5rem var(--gap) max(.6rem, env(safe-area-inset-bottom)); background: linear-gradient(transparent, #1B3054e6 1.5rem, #1B3054f2); }
+footer::before { content: ""; position: absolute; z-index: -1; inset: 0; opacity: 0; transition: opacity 2.5s ease; background: linear-gradient(transparent, #8C8796 1.75rem, #D9A98A 60%, var(--sun)); }
+.bright footer { background: none; }
+.bright footer::before { opacity: 1; }
+.bright .note { color: var(--ink); }
 form { display: flex; }
-footer form { align-items: flex-end; gap: .25rem; background: var(--paper); border: 1px solid var(--line); border-radius: 1.6rem; padding: .35rem; }
-footer form:focus-within { border-color: var(--night); }
+footer form { align-items: center; gap: .25rem; background: var(--paper); color: var(--ink); border-radius: 1.7rem; padding: .35rem; transition: box-shadow .4s; }
+footer form:focus-within { box-shadow: 0 0 0 3px var(--sun), 0 0 2.5rem #F3B27A66; }
 textarea { flex: 1; min-width: 0; resize: none; border: 0; background: none; outline: none; padding: .45rem .8rem; line-height: 1.7; }
 textarea::placeholder { color: #5C6E88; }
-.mic, .send { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
-.send { background: var(--night); color: #fff; }
+.mic, .send { flex: none; align-self: flex-end; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; transition: background .25s, transform .2s; }
+.send { background: var(--blue); color: #fff; }
 .send:disabled { background: #8595AB; cursor: default; }
 .mic.on { background: var(--alarm); color: #fff; }
-.note { font-size: .75rem; line-height: 1.6; color: #3A4C66; margin-top: .5rem; text-align: center; text-wrap: balance; }
+.wave { display: flex; align-items: center; gap: 3px; height: 1.75rem; padding-inline-start: .8rem; }
+.wave i { width: 3px; height: 100%; border-radius: 3px; background: var(--alarm); animation: wave 1s ease-in-out infinite; }
+.wave i:nth-child(2) { animation-delay: -.35s; } .wave i:nth-child(3) { animation-delay: -.7s; } .wave i:nth-child(4) { animation-delay: -.15s; } .wave i:nth-child(5) { animation-delay: -.5s; }
+@keyframes wave { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+.note { font-size: .75rem; line-height: 1.6; color: #D5DFEE; margin-top: .5rem; text-align: center; text-wrap: balance; }
 .error { color: var(--alarm); background: #FBECEC; border-radius: .6rem; padding: .5rem .8rem; margin-bottom: .5rem; font-size: .9375rem; }
 
 .gate { min-height: 100dvh; display: grid; place-items: center; background: linear-gradient(#1D3357, #41608A 60%, #F4C9A0); }
@@ -79,5 +124,5 @@ textarea::placeholder { color: #5C6E88; }
 .gate label { margin-top: 1.5rem; }
 .gate input { padding: .7rem 1rem; border-radius: .8rem; border: 0; background: var(--paper); color: var(--ink); margin: .25rem 0 .75rem; }
 .primary { min-height: 48px; border-radius: .8rem; background: var(--sun); color: var(--ink); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .waiting { animation: none; } }
-@media (min-width: 42rem) { .sky { border-radius: .75rem; margin-inline: 0; } }
+@media (min-width: 42rem) { .verses { margin-inline: 0; } .verses .verse { border: 1px solid #ffffff1f; border-radius: 1.25rem; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
