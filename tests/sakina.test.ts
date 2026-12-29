@@ -27,6 +27,7 @@ describe("المكتبة", () => {
     }
   });
   it("كل موضوع فيه آيات موجودة فعلًا", () => { for (const [n, t] of Object.entries(topics)) { expect(t.ayat.length, n).toBeGreaterThan(2); for (const a of t.ayat) expect(ayat, `${n} ${a}`).toHaveProperty([a]); } });
+  it("كلمات البحث من 3 حروف (شرط الموقع)", () => { for (const [n, t] of Object.entries(topics)) for (const p of t.hadithPhrases) expect(p.length, n).toBeGreaterThanOrEqual(3); });
   it("ما يكررش آية ظهرت", () => expect(ayatFor(["التوبة والذنب"], new Set(["q:39:53"])).some((a) => a.id === "q:39:53")).toBe(false));
   it("يعرف اللي ظهر", () => expect([...seenIn([{ role: "assistant", content: "x\n[اتعرض: q:39:53، h:65]" }])]).toEqual(["q:39:53", "h:65"]));
 });
