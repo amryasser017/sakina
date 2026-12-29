@@ -1,0 +1,83 @@
+:root {
+  --mist: #E8EEF5; --paper: #F8FAFC; --ink: #16263F; --soft: #4A5D78; --night: #1D3357; --line: #C6D2E0; --sun: #F3B27A; --alarm: #9B2C2C;
+  --gap: clamp(1.25rem, 5vw, 2rem);
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--mist); -webkit-text-size-adjust: 100%; }
+body { font: 400 1.0625rem/1.85 "Readex Pro Variable", system-ui, sans-serif; color: var(--ink); }
+button, textarea, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+.app { min-height: 100dvh; display: flex; flex-direction: column; max-width: 42rem; margin-inline: auto; background: var(--mist); }
+/* لحظة الفجر: السما بتنوّر من عند مكان الكتابة. بتظهر قبل أول رسالة بس. */
+.dawn { max-width: none; background: linear-gradient(#1D3357 0%, #41608A 38%, #A9B8CC 66%, #F4C9A0 86%, #F8E3CC 100%); }
+.dawn > * { width: 100%; max-width: 42rem; margin-inline: auto; }
+.dawn header, .dawn .welcome { color: #fff; }
+
+header { display: flex; align-items: center; justify-content: space-between; padding: 1rem var(--gap) .5rem; }
+header strong { font-size: 1.25rem; font-weight: 600; }
+nav { display: flex; gap: .25rem; }
+nav button { padding: .5rem .75rem; min-height: 44px; font-size: .9375rem; opacity: .8; border-radius: .6rem; }
+nav [aria-current] { opacity: 1; font-weight: 600; text-decoration: underline; text-decoration-color: var(--sun); text-decoration-thickness: 3px; text-underline-offset: .5rem; }
+
+main { flex: 1; padding: 1rem var(--gap) 2rem; }
+.welcome { padding-top: 9vh; }
+.welcome h1 { font-size: clamp(1.9rem, 8vw, 2.75rem); font-weight: 500; line-height: 1.4; text-wrap: balance; }
+.welcome p { margin-top: .75rem; max-width: 26rem; }
+.welcome ul { list-style: none; padding: 0; margin-top: 2rem; display: flex; flex-wrap: wrap; gap: .6rem; }
+.welcome li button { padding: .45rem 1rem; min-height: 44px; border-radius: 1.4rem; background: #16263Fcc; color: #fff; font-size: .9375rem; }
+
+.turn { scroll-margin-top: 1rem; margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+.turn > p { white-space: pre-line; max-width: 34rem; }
+.turn.user > p { width: fit-content; max-width: 85%; padding: .6rem 1rem; background: #D3DEEB; border-radius: 1.1rem 1.1rem 1.1rem .3rem; margin-inline-start: 0; }
+.fatwa { display: inline-block; margin-top: .75rem; font-weight: 500; text-underline-offset: .35rem; }
+
+/* الآية بتخرج عن عمود الكلام: هي أهم حاجة في الشاشة */
+.sky { margin: 1.25rem calc(var(--gap) * -1); padding: 2rem var(--gap) 1.25rem; color: #fff; background: linear-gradient(#1D3357 55%, #36547F); border-bottom: 4px solid var(--sun); }
+.source + .source { margin-top: 2rem; padding-top: 2rem; border-top: 1px solid #ffffff40; }
+.ayah { font-family: "Amiri Quran", serif; font-size: clamp(1.55rem, 6.4vw, 2rem); line-height: 2.35; text-align: center; text-wrap: pretty; }
+.hadith { font-size: 1.2rem; line-height: 2.1; }
+.ref { text-align: center; margin-top: .75rem; color: #FBD9B8; font-size: .9375rem; }
+.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .75rem; }
+.actions > * { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .6rem; font-size: .9375rem; color: #fff; text-decoration: none; }
+.tafsir { margin-top: .75rem; padding-top: 1rem; border-top: 1px solid #ffffff40; font-size: 1rem; }
+.tafsir small { display: block; margin-top: .5rem; color: #D3DEEB; font-size: .8125rem; }
+
+.saved .sky { margin-block: 0 .75rem; }
+.empty { padding-top: 12vh; max-width: 26rem; }
+.empty h1 { font-size: 1.6rem; font-weight: 500; }
+.empty p { margin-top: .5rem; color: var(--soft); }
+
+.waiting { color: var(--soft); animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; } }
+
+.help { background: var(--paper); border-inline-start: 5px solid var(--alarm); border-radius: .5rem; padding: 1.1rem 1.25rem; }
+.help h2 { font-size: 1.15rem; font-weight: 600; }
+.help a { display: flex; align-items: baseline; gap: .9rem; padding: .6rem 0; min-height: 48px; text-decoration: none; border-bottom: 1px solid var(--line); }
+.help b { font-size: 1.5rem; font-weight: 600; color: var(--alarm); }
+.help p { margin-top: .75rem; font-size: .9375rem; }
+
+footer { position: sticky; bottom: 0; padding: .5rem var(--gap) max(.6rem, env(safe-area-inset-bottom)); background: var(--mist); }
+.dawn footer { background: none; }
+form { display: flex; }
+footer form { align-items: flex-end; gap: .25rem; background: var(--paper); border: 1px solid var(--line); border-radius: 1.6rem; padding: .35rem; }
+footer form:focus-within { border-color: var(--night); }
+textarea { flex: 1; min-width: 0; resize: none; border: 0; background: none; outline: none; padding: .45rem .8rem; line-height: 1.7; }
+textarea::placeholder { color: #5C6E88; }
+.mic, .send { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+.send { background: var(--night); color: #fff; }
+.send:disabled { background: #8595AB; cursor: default; }
+.mic.on { background: var(--alarm); color: #fff; }
+.note { font-size: .75rem; line-height: 1.6; color: #3A4C66; margin-top: .5rem; text-align: center; text-wrap: balance; }
+.error { color: var(--alarm); background: #FBECEC; border-radius: .6rem; padding: .5rem .8rem; margin-bottom: .5rem; font-size: .9375rem; }
+
+.gate { min-height: 100dvh; display: grid; place-items: center; background: linear-gradient(#1D3357, #41608A 60%, #F4C9A0); }
+.gate form { width: min(100%, 23rem); flex-direction: column; color: #fff; }
+.gate h1 { font-size: 2.5rem; font-weight: 600; }
+.gate label { margin-top: 1.5rem; }
+.gate input { padding: .7rem 1rem; border-radius: .8rem; border: 0; background: var(--paper); color: var(--ink); margin: .25rem 0 .75rem; }
+.primary { min-height: 48px; border-radius: .8rem; background: var(--sun); color: var(--ink); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .waiting { animation: none; } }
+@media (min-width: 42rem) { .sky { border-radius: .75rem; margin-inline: 0; } }
