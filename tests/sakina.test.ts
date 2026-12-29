@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ayat from "@/data/ayat.json";
-import { respond, SCHOLAR, seenIn, softens, type Choice, type Deps, type Understanding } from "@/lib/companion";
+import { describes, HARM_LINE, needsHarmLine, respond, SCHOLAR, seenIn, softens, type Choice, type Deps, type Understanding } from "@/lib/companion";
 import { quotesScripture } from "@/lib/guard";
 import { hadithFor, isSahihayn, isUsable } from "@/lib/hadith";
 import { ayatFor, freshAyat, topics } from "@/lib/library";
@@ -13,7 +13,7 @@ import type { Hadith } from "@/lib/types";
 const say = (content: string) => [{ role: "user" as const, content }];
 const H: Hadith = { type: "hadith", id: "h:1", topic: "الكدب", text: "نص", attribution: "متفق عليه", grade: "صحيح", explanation: "شرح", url: "" };
 const deps = (u: Partial<Understanding>, c: Partial<Choice> = {}, o: Partial<Deps> = {}): Deps => ({
-  understand: async () => ({ kind: "reply", stance: "pain", message: "", topics: ["التوبة والذنب"], ...u }),
+  understand: async () => ({ kind: "reply", stance: "pain", repentant: false, message: "", topics: ["التوبة والذنب"], ...u }),
   choose: async () => ({ message: "باين إن اليوم كان تقيل عليك.", ayahIds: [], hadithId: "", connection: "الباب مفتوح.", ...c }),
   hadith: async () => [H], ...o,
 });
@@ -77,6 +77,27 @@ describe("من غير تعاطف مع الغلط", () => {
   const soft = () => vi.fn().mockResolvedValueOnce({ message: "مش سهل تقول كده", ayahIds: [], hadithId: "", connection: "" }).mockResolvedValue({ message: "ده غلط، ابعد عنه.", ayahIds: ["q:17:32"], hadithId: "", connection: "" });
   it("يعيد الرد في الغلط", async () => { const choose = soft(); expect((await respond(say("بزني"), new Set(), deps({ stance: "wrong", topics: ["الزنا"] }, {}, { choose }))).message).toBe("ده غلط، ابعد عنه."); });
   it("والحنية تفضل مع الموجوع", async () => { const choose = soft(); await respond(say("أبويا مات"), new Set(), deps({ stance: "pain" }, {}, { choose })); expect(choose).toHaveBeenCalledTimes(1); });
+});
+
+describe("ردود أقصر وأدق", () => {
+  const two = { ayahIds: ["q:39:53", "q:4:110"], hadithId: "h:1" };
+  it("آية واحدة في العادي", async () => expect((await respond(say("ذنب"), new Set(), deps({}, two))).sources.map((s) => s.id)).toEqual(["q:39:53", "h:1"]));
+  it("وآيتين للي عايز يتوب", async () => expect((await respond(say("عايز أتوب"), new Set(), deps({ repentant: true }, two))).sources).toHaveLength(3));
+  it("يشيل السطر اللي بيوصف النصوص", async () => {
+    expect(describes("الآية الأولى عن الزنا نفسه، والتانية عن غض البصر")).toBe(true);
+    expect(describes("الآية بتنهى عن الخيانة، والحديث بيذكر خيانة الأمانة")).toBe(true);
+    expect(describes("رجوعك النهارده هو نفس اللي الآية بتدعيك ليه.")).toBe(false);
+    expect((await respond(say("ذنب"), new Set(), deps({}, { ...two, connection: "الآية الأولى عن كذا" }))).connection).toBe("");
+  });
+  it("الجملة المحفوظة تتعاد", async () => { const choose = vi.fn().mockResolvedValue({ message: "ابدأ النهارده بخطوة واحدة: كلّمه.", ayahIds: [], hadithId: "", connection: "" }); await respond(say("x"), new Set(), deps({}, {}, { choose })); expect(choose).toHaveBeenCalledTimes(2); });
+  it.each(["انا اكره والدي", "لا احب اهلي", "مش بحب ابويا"])("باب المساعدة مفتوح: %s", (t) => expect(needsHarmLine(t, ["الوالدين"], "كلّمه بهدوء.")).toBe(true));
+  it.each([["بزعق لأمي", "الوالدين"], ["انا اكره صاحبي", "الصحاب"]])("ومش في غير مكانه: %s", (t, topic) => expect(needsHarmLine(t, [topic], "x")).toBe(false));
+  it("تظهر مرة واحدة", async () => {
+    const d = deps({ stance: "wrong", topics: ["الوالدين"] }), r = await respond(say("انا اكره والدي"), new Set(), d);
+    expect(r.message).toContain(HARM_LINE);
+    const again = await respond([...say("انا اكره والدي"), { role: "assistant", content: `${r.message}\n[اتعرض: q:17:23]` }, ...say("لسه بكره والدي")], new Set(), d);
+    expect(again.message).not.toContain(HARM_LINE);
+  });
 });
 
 describe("التكرار", () => {
