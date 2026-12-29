@@ -7,11 +7,25 @@ import { useMic } from "./use-mic";
 import Verse from "./verse";
 
 type Item = { role: "user"; text: string } | { role: "assistant"; reply: Reply };
-const STORE = "sakina.saved.v1";
+const STORE = "sakina.saved.v1", SEEN = "sakina.seen.v1";
+const readSeen = (): string[] => { try { const s = JSON.parse(localStorage.getItem(SEEN) ?? "[]"); return Array.isArray(s) ? s : []; } catch { return []; } };
+const addSeen = (ids: string[]) => { try { localStorage.setItem(SEEN, JSON.stringify([...new Set([...ids, ...readSeen()])].slice(0, 40))); } catch {} };
 const STARTERS = ["خايف من اللي جاي", "حاسس إني بعيد عن ربنا", "زعلان من حد قريب مني", "متضايق ومش عارف ليه"];
 
 const toTurns = (items: Item[]): Turn[] => items.map((i) => i.role === "user" ? { role: "user", content: i.text }
   : { role: "assistant", content: i.reply.message + (i.reply.sources.length ? `\n[اتعرض: ${i.reply.sources.map((s) => s.id).join("، ")}]` : "") });
+
+function Scholars() {
+  return (
+    <section className="scholars" aria-label="تواصل مع دار الإفتاء">
+      <h2>دار الإفتاء المصرية</h2>
+      <a href="tel:107"><b dir="ltr">107</b><span>من جوه مصر</span></a>
+      <a href="tel:+20225970400"><b dir="ltr">+20 2 25970400</b><span>من برا مصر</span></a>
+      <a href="https://dar-alifta.org/ar/fatwa/fatwa-request" target="_blank" rel="noreferrer"><b>اكتب سؤالك</b><span>على موقع دار الإفتاء</span></a>
+      <a href="https://dar-alifta.org/ar/appointment/booking" target="_blank" rel="noreferrer"><b>احجز موعد</b><span>مقابلة مع حد من أهل العلم</span></a>
+    </section>
+  );
+}
 
 function Help() {
   return (
@@ -53,9 +67,10 @@ export default function Companion() {
     const prev = items, next: Item[] = [...items, { role: "user", text }];
     setItems(next); setDraft(""); setError(""); setBusy(true);
     try {
-      const r = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ turns: toTurns(next).slice(-40) }) });
+      const r = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ turns: toTurns(next).slice(-40), recent: readSeen() }) });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error);
+      addSeen(data.sources.map((s: Source) => s.id));
       setItems([...next, { role: "assistant", reply: data }]);
     } catch (e) {
       setItems(prev); setDraft(text);
@@ -102,7 +117,7 @@ export default function Companion() {
                 <p>{i.reply.message}</p>
                 {i.reply.sources.length > 0 && <div className="verses">{i.reply.sources.map((s) => verse(s, n === items.length - 1))}</div>}
                 {i.reply.connection && <p>{i.reply.connection}</p>}
-                {i.reply.kind === "fatwa" && <a className="fatwa" href="https://www.dar-alifta.org" target="_blank" rel="noreferrer">اسأل دار الإفتاء المصرية (أو كلّم 107)</a>}
+                {i.reply.kind === "scholar" && <Scholars />}
               </>}
             </div>
           ))}

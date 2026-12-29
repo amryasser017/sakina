@@ -10,3 +10,8 @@ export function parseTurns(body: unknown): Turn[] | null {
     turns.every((t, i) => t.role === (i % 2 ? "assistant" : "user") && t.content && t.content.length <= (t.role === "user" ? MAX_CHARS : 6000));
   return ok ? (turns as Turn[]) : null;
 }
+/** أرقام النصوص اللي ظهرت في محادثات قبل كده على نفس الجهاز. */
+export function parseRecent(body: unknown): Set<string> {
+  const r = (body as { recent?: unknown })?.recent;
+  return new Set(Array.isArray(r) ? r.filter((x): x is string => typeof x === "string" && /^[qh]:\d+(:\d+)?$/.test(x)).slice(0, 40) : []);
+}

@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ayat from "@/data/ayat.json";
-import { respond, seenIn, type Choice, type Deps, type Understanding } from "@/lib/companion";
+import { respond, SCHOLAR, seenIn, softens, type Choice, type Deps, type Understanding } from "@/lib/companion";
 import { quotesScripture } from "@/lib/guard";
 import { hadithFor, isSahihayn, isUsable } from "@/lib/hadith";
-import { ayatFor, topics } from "@/lib/library";
+import { ayatFor, freshAyat, topics } from "@/lib/library";
 import { allow } from "@/lib/limit";
 import { looksLikeCrisis, CRISIS_FALLBACK } from "@/lib/safety";
 import { joinSpeech, repairAyah } from "@/lib/speech";
-import { parseTurns } from "@/lib/turns";
+import { parseRecent, parseTurns } from "@/lib/turns";
 import type { Hadith } from "@/lib/types";
 
 const say = (content: string) => [{ role: "user" as const, content }];
 const H: Hadith = { type: "hadith", id: "h:1", topic: "الكدب", text: "نص", attribution: "متفق عليه", grade: "صحيح", explanation: "شرح", url: "" };
 const deps = (u: Partial<Understanding>, c: Partial<Choice> = {}, o: Partial<Deps> = {}): Deps => ({
-  understand: async () => ({ kind: "reply", message: "", topics: ["التوبة والذنب"], ...u }),
-  choose: async () => ({ message: "باين إن اليوم كان تقيل عليك.", ayahId: "", hadithId: "", connection: "الباب مفتوح.", ...c }),
+  understand: async () => ({ kind: "reply", stance: "pain", message: "", topics: ["التوبة والذنب"], ...u }),
+  choose: async () => ({ message: "باين إن اليوم كان تقيل عليك.", ayahIds: [], hadithId: "", connection: "الباب مفتوح.", ...c }),
   hadith: async () => [H], ...o,
 });
 
@@ -49,25 +49,41 @@ describe("منع كتابة النصوص من الـAI", () => {
   it.each(["ربنا قريب، لا تقنطوا من رحمة الله إن الله يغفر الذنوب", "قال رسول الله كذا", "زي ما ربنا قال ﴿كذا﴾", "وفي الحديث إن الصبر حلو"])("يمسك: %s", (s) => expect(quotesScripture(s)).toBe(true));
   it.each(["باين إنك شايل كتير لوحدك، وده متعب فعلًا.", "إن شاء الله تلاقي حد يسمعك النهارده.", "رحمة ربنا واسعة، والباب لسه مفتوح ليك."])("يعدّي: %s", (s) => expect(quotesScripture(s)).toBe(false));
   it("يعيد المحاولة، ولو كرر يشيل الكلام", async () => {
-    const choose = vi.fn(async () => ({ message: "قال رسول الله كذا", ayahId: "q:39:53", hadithId: "", connection: "" }));
-    const r = await respond(say("مخنوق"), deps({}, {}, { choose }));
+    const choose = vi.fn(async () => ({ message: "قال رسول الله كذا", ayahIds: ["q:39:53"], hadithId: "", connection: "" }));
+    const r = await respond(say("مخنوق"), new Set(), deps({}, {}, { choose }));
     expect(choose).toHaveBeenCalledTimes(2); expect(r.sources).toEqual([]); expect(r.message).not.toContain("رسول");
   });
   it("النص المعروض هو نص المكتبة حرفيًا، والرقم الوهمي يتشال", async () => {
-    const r = await respond(say("عملت ذنب"), deps({}, { ayahId: "q:39:53", hadithId: "h:999" }));
+    const r = await respond(say("عملت ذنب"), new Set(), deps({}, { ayahIds: ["q:39:53"], hadithId: "h:999" }));
     expect(r.sources.map((s) => s.text)).toEqual([ayat["39:53"].text]);
   });
-  it("آية من درج تاني ما تعديش", async () => expect((await respond(say("ذنب"), deps({}, { ayahId: "q:2:183" }))).sources).toEqual([]));
-  it("آية وحديث مع بعض", async () => expect((await respond(say("ذنب"), deps({}, { ayahId: "q:39:53", hadithId: "h:1" }))).sources).toHaveLength(2));
-  it("الأحاديث وقعت، الآية تفضل", async () => expect((await respond(say("ذنب"), deps({}, { ayahId: "q:39:53" }, { hadith: async () => { throw new Error("x"); } }))).sources).toHaveLength(1));
+  it("آية من درج تاني ما تعديش", async () => expect((await respond(say("ذنب"), new Set(), deps({}, { ayahIds: ["q:2:183"] }))).sources).toEqual([]));
+  it("آية وحديث مع بعض", async () => expect((await respond(say("ذنب"), new Set(), deps({}, { ayahIds: ["q:39:53"], hadithId: "h:1" }))).sources).toHaveLength(2));
+  it("الأحاديث وقعت، الآية تفضل", async () => expect((await respond(say("ذنب"), new Set(), deps({}, { ayahIds: ["q:39:53"] }, { hadith: async () => { throw new Error("x"); } }))).sources).toHaveLength(1));
 });
 
 describe("الأمان", () => {
   it.each(["عايز أموت", "أنا بفكر في الانتحار", "مش عايزة أعيش", "نفسي أخلص من حياتي", "هأذي نفسي", "بفكر أأذي نفسي", "I want to die"])("يمسك: %s", (s) => expect(looksLikeCrisis(s)).toBe(true));
   it.each(["هموت من الضحك", "جدي مات من شهر", "نفسي أنجح", "خايف من الموت"])("يعدّي: %s", (s) => expect(looksLikeCrisis(s)).toBe(false));
-  it("الخطر يغلب حكم الـAI ومن غير آيات", async () => expect(await respond(say("عايز أموت"), deps({}, { ayahId: "q:39:53" }))).toMatchObject({ kind: "crisis", sources: [] }));
-  it("المساعدة تظهر حتى لو الـAI وقع", async () => expect(await respond(say("عايز أموت"), deps({}, {}, { understand: async () => { throw new Error("down"); } }))).toMatchObject({ kind: "crisis", message: CRISIS_FALLBACK }));
-  it("الفتوى من غير نصوص", async () => expect(await respond(say("هل ده حرام؟"), deps({ kind: "fatwa", message: "اسأل دار الإفتاء." }))).toMatchObject({ kind: "fatwa", sources: [] }));
+  it("الخطر يغلب حكم الـAI ومن غير آيات", async () => expect(await respond(say("عايز أموت"), new Set(), deps({}, { ayahIds: ["q:39:53"] }))).toMatchObject({ kind: "crisis", sources: [] }));
+  it("المساعدة تظهر حتى لو الـAI وقع", async () => expect(await respond(say("عايز أموت"), new Set(), deps({}, {}, { understand: async () => { throw new Error("down"); } }))).toMatchObject({ kind: "crisis", message: CRISIS_FALLBACK }));
+  it("نقاش الدين: نص ثابت، وكلام الـAI ما يظهرش", async () => expect(await respond(say("التعدد"), new Set(), deps({ kind: "scholar", message: "رأيي إن التعدد كذا" }))).toEqual({ kind: "scholar", message: SCHOLAR, connection: "", sources: [] }));
+  it("موضوع مش في القائمة يتحول للعلماء", async () => expect((await respond(say("x"), new Set(), deps({ topics: ["موضوع وهمي"] }))).kind).toBe("scholar"));
+});
+
+describe("من غير تعاطف مع الغلط", () => {
+  it.each(["إنك تقولها بالصراحة دي مش سهل", "أنا سامعك من غير ما أحكم عليك", "ومن حقك تسأل", "كويس إنك قلتها قبل ما تشرب"])("يمسك: %s", (t) => expect(softens(t)).toBe(true));
+  it.each(["الزنا ذنب كبير، ولازم تقفل الطريق ده النهارده.", "باب التوبة مفتوح لو عايز ترجع."])("يعدّي: %s", (t) => expect(softens(t)).toBe(false));
+  const soft = () => vi.fn().mockResolvedValueOnce({ message: "مش سهل تقول كده", ayahIds: [], hadithId: "", connection: "" }).mockResolvedValue({ message: "ده غلط، ابعد عنه.", ayahIds: ["q:17:32"], hadithId: "", connection: "" });
+  it("يعيد الرد في الغلط", async () => { const choose = soft(); expect((await respond(say("بزني"), new Set(), deps({ stance: "wrong", topics: ["الزنا"] }, {}, { choose }))).message).toBe("ده غلط، ابعد عنه."); });
+  it("والحنية تفضل مع الموجوع", async () => { const choose = soft(); await respond(say("أبويا مات"), new Set(), deps({ stance: "pain" }, {}, { choose })); expect(choose).toHaveBeenCalledTimes(1); });
+});
+
+describe("التكرار", () => {
+  it("يبعد عن اللي ظهر في محادثات قديمة", () => expect(freshAyat(["التوبة والذنب"], new Set(), new Set(["q:39:53"])).some((a) => a.id === "q:39:53")).toBe(false));
+  it("ولو البدائل قليلة يرجعله", () => expect(freshAyat(["القمار"], new Set(), new Set(["q:5:90"])).some((a) => a.id === "q:5:90")).toBe(true));
+  it("الآية المباشرة موجودة وأول واحدة", () => { for (const [t, k] of [["الزنا", "17:32"], ["الكدب", "9:119"], ["الوالدين", "17:23"], ["الإدمان والمخدرات والخمر", "5:90"]]) expect(topics[t].ayat[0], t).toBe(k); });
+  it("ينضّف القائمة الجاية من المتصفح", () => expect([...parseRecent({ recent: ["q:1:1", "x", 5, "h:9"] })]).toEqual(["q:1:1", "h:9"]));
 });
 
 describe("المايك", () => {

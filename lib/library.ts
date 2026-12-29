@@ -17,4 +17,11 @@ export function ayatFor(names: string[], seen: Set<string>): Ayah[] {
     }
   return [...out.values()];
 }
+/** اللي ظهر في المحادثة ما يتكررش. واللي ظهر في محادثات قديمة نبعد عنه طول ما فيه بديل كفاية. */
+export function freshAyat(names: string[], seen: Set<string>, recent: Set<string>): Ayah[] {
+  const fresh = ayatFor(names, new Set([...seen, ...recent]));
+  return fresh.length >= 4 ? fresh : ayatFor(names, seen);
+}
+/** أول آيتين في كل موضوع هما الأوضح فيه. */
+export const isDirect = (a: Ayah) => topics[a.topic].ayat.slice(0, 2).includes(a.id.slice(2));
 export const plainOf = (id: string) => ayat[id.slice(2)].plain;

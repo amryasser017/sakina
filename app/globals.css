@@ -48,7 +48,6 @@ main { flex: 1; padding: 1rem var(--gap) 2.5rem; }
 .turn > p { white-space: pre-line; max-width: 34rem; }
 .turn.user > p { width: fit-content; max-width: 85%; padding: .6rem 1.05rem; background: var(--moon); color: var(--ink); border-radius: 1.2rem 1.2rem 1.2rem .3rem; animation: rise .45s var(--ease) both; transform-origin: bottom right; }
 .turn.assistant > p { animation: settle .7s ease both; }
-.fatwa { display: inline-block; margin-top: .75rem; font-weight: 500; text-underline-offset: .35rem; }
 @keyframes rise { from { opacity: 0; transform: translateY(1.5rem) scale(.96); } }
 @keyframes settle { from { opacity: 0; } }
 
@@ -90,6 +89,13 @@ main { flex: 1; padding: 1rem var(--gap) 2.5rem; }
 .waiting { display: flex; align-items: center; gap: 1rem; color: #D5DFEE; padding-block: .75rem; }
 .waiting i { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: radial-gradient(circle, var(--glow), var(--sun) 40%, transparent 72%); animation: breathe 8s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { transform: scale(.65); opacity: .6; } 50% { transform: scale(1.35); opacity: 1; } }
+
+.scholars { margin-top: 1rem; padding: 1.1rem 1.25rem .5rem; background: #ffffff14; border: 1px solid #ffffff2e; border-radius: 1.25rem; animation: settle .7s ease both; }
+.scholars h2 { font-size: 1.05rem; font-weight: 500; color: var(--glow); }
+.scholars a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 52px; text-decoration: none; border-top: 1px solid #ffffff1f; }
+.scholars h2 + a { border: 0; }
+.scholars b { font-weight: 600; }
+.scholars span { color: var(--haze); font-size: .9375rem; }
 
 .help { background: var(--paper); color: var(--ink); border-inline-start: 5px solid var(--alarm); border-radius: .5rem; padding: 1.1rem 1.25rem; }
 .help h2 { font-size: 1.15rem; font-weight: 600; }
