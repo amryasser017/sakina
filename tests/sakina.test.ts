@@ -82,8 +82,10 @@ describe("من غير تعاطف مع الغلط", () => {
 
 describe("ردود أقصر وأدق", () => {
   const two = { ayahIds: ["q:39:53", "q:4:110"], hadithId: "h:1" };
-  it("آية واحدة في العادي", async () => expect((await respond(say("ذنب"), new Set(), deps({}, two))).sources.map((s) => s.id)).toEqual(["q:39:53", "h:1"]));
-  it("وآيتين للي عايز يتوب", async () => expect((await respond(say("عايز أتوب"), new Set(), deps({ repentant: true }, two))).sources).toHaveLength(3));
+  it("كذا آية ليها علاقة، بحد أقصى 3، ومعاهم الحديث", async () => {
+    expect((await respond(say("ذنب"), new Set(), deps({}, two))).sources).toHaveLength(3);
+    expect((await respond(say("ذنب"), new Set(), deps({}, { ayahIds: ["q:39:53", "q:4:110", "q:3:135", "q:25:70"], hadithId: "h:1" }))).sources).toHaveLength(4);
+  });
   it("يشيل السطر اللي بيوصف النصوص", async () => {
     expect(describes("الآية الأولى عن الزنا نفسه، والتانية عن غض البصر")).toBe(true);
     expect(describes("الآية بتنهى عن الخيانة، والحديث بيذكر خيانة الأمانة")).toBe(true);

@@ -40,7 +40,7 @@ ${Object.keys(topics).join("\n")}`;
 const CHOOSE = `${VOICE}
 
 مهمتك دلوقتي: اختار من المكتبة اللي تحت، واكتب الرد.
-- ayahIds: آية واحدة. لازم تكون عن الموضوع نفسه اللي اتكلم فيه بالاسم؛ اللي عليها [مباشرة] هي الأوضح، فابدأ بيها إلا لو فيه أدق منها لحالته. ما تهربش لآية عامة عن الرحمة أو المجاهدة وفيه آية عن موضوعه. لو مكتوب repentant: true، ينفع تضيف آية تانية عن التوبة.
+- ayahIds: من آية لتلاتة، كل اللي له علاقة حقيقية بكلامه، الأقرب الأول. ما تزودش آية لمجرد العدد. الأولى لازم تكون عن الموضوع نفسه اللي اتكلم فيه بالاسم؛ اللي عليها [مباشرة] هي الأوضح، فابدأ بيها إلا لو فيه أدق منها لحالته. ما تهربش لآية عامة عن الرحمة أو المجاهدة وفيه آية عن موضوعه. لو مكتوب repentant: true، خلّي واحدة منهم عن التوبة لو موجودة.
 - hadithId: حديث عن نفس الموضوع لو فيه واحد مناسب فعلًا. مفيش؟ "".
 - اقرا التفسير قبل ما تختار، وسيب أي آية سياقها بعيد عن حالته.
 - connection: جملة واحدة قصيرة موجّهة ليه هو، تربط النص بحاجة قالها. ما توصفش النصوص ("الآية بتتكلم عن كذا والحديث عن كذا"). مفيش ربط حقيقي؟ سيبها "". من غير معنى زيادة عن ظاهر النص، ومن غير وعد بنتيجة معينة.
@@ -141,7 +141,7 @@ export async function respond(turns: Turn[], recent = new Set<string>(), ai: Dep
   if (!c?.message) return plainReply("ask", FALLBACK);
 
   // النص بيطلع من المكتبة. رقم مش في اللي اتعرض على الـAI = مفيش نص.
-  const picked = [...new Set(c.ayahIds)].slice(0, u.repentant ? 2 : 1).map((id) => ayat.find((a) => a.id === id));
+  const picked = [...new Set(c.ayahIds)].slice(0, 3).map((id) => ayat.find((a) => a.id === id));
   const sources = [...picked, hadith.find((h) => h.id === c.hadithId)].filter((s): s is Ayah | Hadith => !!s);
   const said = turns.at(-1)!.content;
   const warned = turns.some((t) => t.role === "assistant" && t.content.includes(HARM_LINE));
