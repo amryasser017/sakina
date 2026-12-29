@@ -35,8 +35,8 @@ describe("المكتبة", () => {
 describe("الأحاديث", () => {
   const row = (o = {}) => ({ id: "1", title: "الصدق", hadeeth: "عليكم بالصدق", attribution: "متفق عليه", grade: "صحيح", explanation: "شرح", ...o });
   afterEach(() => vi.unstubAllGlobals());
-  it.each(["متفق عليه", "رواه البخاري", "رواه مسلم", "[متفق عليه]"])("يقبل: %s", (attribution) => expect(isSahihayn({ attribution, grade: "[صحيح]" })).toBe(true));
-  it.each([["رواه الترمذي", "صحيح"], ["رواه البخاري في الأدب المفرد", "صحيح"], ["رواه البخاري معلقا", "صحيح"], ["متفق عليه", "ضعيف"], ["رواه أبو داود", "حسن"]])("يرفض: %s %s", (attribution, grade) => expect(isSahihayn({ attribution, grade })).toBe(false));
+  it.each(["متفق عليه", "رواه البخاري", "رواه مسلم", "[متفق عليه]", "رواه البخاري ومسلم", "متفق عليه، واللفظ لمسلم"])("يقبل: %s", (attribution) => expect(isSahihayn({ attribution, grade: "[صحيح]" })).toBe(true));
+  it.each([["رواه الترمذي", "صحيح"], ["رواه البخاري في الأدب المفرد", "صحيح"], ["رواه البخاري معلقا", "صحيح"], ["متفق عليه", "ضعيف"], ["رواه أبو داود", "حسن"], ["رواه مسلم في مقدمته", "صحيح"], ["رواه البخاري.\nملحوظة:\nرواه الخرائطي", "صحيح"]])("يرفض: %s %s", (attribution, grade) => expect(isSahihayn({ attribution, grade })).toBe(false));
   it("يستبعد النصوص المؤذية", () => expect(isUsable(row({ hadeeth: "فأخذ سكينًا فحزَّ بها يده" }))).toBe(false));
   it("يجيب من الـAPI ويفلتر", async () => {
     vi.stubGlobal("fetch", async (u: string) => Response.json(u.includes("/search/") ? [{ id: "1", title: "ذم الكذب" }, { id: "9", title: "حاجة تانية" }] : u.includes("/list/") ? { data: [{ id: "2", title: "x" }] } : [row(), row({ id: "2", attribution: "رواه الترمذي" })]));
